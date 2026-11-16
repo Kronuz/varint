@@ -21,10 +21,10 @@ protocols and on-disk records that decode untrusted bytes.
   `end`, so parsing a socket buffer is a plain `if`.
 - **Overflow checks on every byte,** and a libFuzzer target over the length, string and
   LEB128 decoders.
-- **No allocation on the hot path:** `serialise_length(char* out, v)` writes into the
+- **No allocation on the hot path:** `serialize_length(char* out, v)` writes into the
   caller's buffer.
-- **Strings, bools and chars:** `serialise_string`, `serialise_bool` and
-  `serialise_char`, each with its `unserialise_*`.
+- **Strings, bools and chars:** `serialize_string`, `serialize_bool` and
+  `serialize_char`, each with its `unserialize_*`.
 - **LEB128 too** (`varint::leb128`), for large integers such as sparse id gaps.
 - **Wire-compatible** with Xapiand's `length.h` encoding; the tests pin exact bytes
   against reference vectors.
@@ -39,13 +39,13 @@ protocols and on-disk records that decode untrusted bytes.
 #include <string_view>
 
 int main() {
-	std::string wire = varint::serialise_string("hello") + varint::serialise_length(1'000'000);
+	std::string wire = varint::serialize_string("hello") + varint::serialize_length(1'000'000);
 
 	const char* p = wire.data();
 	const char* end = p + wire.size();
 	std::string_view name;
 	unsigned long long count = 0;
-	if (!varint::unserialise_string(&p, end, name) || !varint::unserialise_length(&p, end, count)) {
+	if (!varint::unserialize_string(&p, end, name) || !varint::unserialize_length(&p, end, count)) {
 		return 1;  // truncated or malformed
 	}
 	std::printf("%.*s %llu, %zu bytes\n", int(name.size()), name.data(), count, wire.size());
@@ -82,7 +82,7 @@ Not for:
 
 - Schema-driven messages: use a serialization format (MessagePack, protobuf) when you
   need fields, types and evolution.
-- Interchange with standard LEB128 readers through `serialise_length`: its tail marks the
+- Interchange with standard LEB128 readers through `serialize_length`: its tail marks the
   last byte, the reverse of LEB128's continuation bit. Use `varint::leb128` there.
 
 ## ⚡ Performance

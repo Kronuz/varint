@@ -23,7 +23,7 @@ std::string hex(std::string_view s) {
 }
 
 void expect_length_bytes(unsigned long long value, std::string_view expected_hex_bytes) {
-	auto encoded = varint::serialise_length(value);
+	auto encoded = varint::serialize_length(value);
 	auto got = hex(encoded);
 	if (got != expected_hex_bytes) {
 		std::printf("MISMATCH for %llu: got [%s] expected [%s]\n", value, got.c_str(), std::string(expected_hex_bytes).c_str());
@@ -53,53 +53,53 @@ int main() {
 	expect_length_bytes(~0ULL, "ff 00 7e 7f 7f 7f 7f 7f 7f 7f 81 ");
 	std::puts("exact byte-vector compatibility with the prior implementation OK");
 
-	// Round-trip every captured value, plus a sweep, through unserialise.
+	// Round-trip every captured value, plus a sweep, through unserialize.
 	unsigned long long values[] = {
 		0, 1, 42, 127, 128, 254, 255, 256, 300, 65535, 65536,
 		4294967296ULL, 1099511627776ULL, ~0ULL};
 	for (auto v : values) {
-		auto encoded = varint::serialise_length(v);
+		auto encoded = varint::serialize_length(v);
 		const char* p = encoded.data();
 		const char* end = p + encoded.size();
 		unsigned long long decoded = 0;
-		assert(varint::unserialise_length(&p, end, decoded));
+		assert(varint::unserialize_length(&p, end, decoded));
 		assert(decoded == v);
 		assert(p == end); // consumed exactly the encoded bytes, nothing more
 	}
 	std::puts("length round-trip over the captured value set OK");
 
-	// unserialise_length must bind to distinct destination types without
+	// unserialize_length must bind to distinct destination types without
 	// a cast at the call site (std::uint64_t, unsigned long long, size_t
 	// are all distinct types under LP64 even at the same width).
 	{
-		auto encoded = varint::serialise_length(12345);
+		auto encoded = varint::serialize_length(12345);
 		const char* p = encoded.data();
 		const char* end = p + encoded.size();
 		std::uint64_t as_u64 = 0;
-		assert(varint::unserialise_length(&p, end, as_u64));
+		assert(varint::unserialize_length(&p, end, as_u64));
 		assert(as_u64 == 12345);
 
 		p = encoded.data();
 		std::size_t as_size_t = 0;
-		assert(varint::unserialise_length(&p, end, as_size_t));
+		assert(varint::unserialize_length(&p, end, as_size_t));
 		assert(as_size_t == 12345);
 	}
-	std::puts("unserialise_length binds to uint64_t/size_t alike OK");
+	std::puts("unserialize_length binds to uint64_t/size_t alike OK");
 
 	// Truncated input is rejected, not misread.
 	{
-		auto encoded = varint::serialise_length(65536); // multi-byte
+		auto encoded = varint::serialize_length(65536); // multi-byte
 		const char* p = encoded.data();
 		const char* end = p + encoded.size() - 1; // chop the last byte off
 		unsigned long long decoded = 0;
-		assert(!varint::unserialise_length(&p, end, decoded));
+		assert(!varint::unserialize_length(&p, end, decoded));
 	}
 	{
 		const char empty[1] = {};
 		const char* p = empty;
 		const char* end = empty; // zero-length buffer
 		unsigned long long decoded = 0;
-		assert(!varint::unserialise_length(&p, end, decoded));
+		assert(!varint::unserialize_length(&p, end, decoded));
 	}
 	std::puts("truncated/empty input rejected, not misread OK");
 
@@ -110,21 +110,21 @@ int main() {
 		auto rejected = [](const std::string& encoded) {
 			const char* p = encoded.data();
 			unsigned long long decoded = 17;
-			return !varint::unserialise_length(&p, p + encoded.size(), decoded) && decoded == 17;
+			return !varint::unserialize_length(&p, p + encoded.size(), decoded) && decoded == 17;
 		};
 		assert(rejected("\xff" + std::string(9, '\0') + "\x82"));
 		assert(rejected("\xff" + std::string(9, '\x7f') + "\x81"));
 
-		auto encoded = varint::serialise_length(65536);
+		auto encoded = varint::serialize_length(65536);
 		const char* p = encoded.data();
 		std::uint16_t narrow = 17;
-		assert(!varint::unserialise_length(&p, p + encoded.size(), narrow) && narrow == 17);
+		assert(!varint::unserialize_length(&p, p + encoded.size(), narrow) && narrow == 17);
 
 		for (unsigned long long value : {~0ULL, ~0ULL - 255}) {
-			auto max_encoded = varint::serialise_length(value);
+			auto max_encoded = varint::serialize_length(value);
 			const char* q = max_encoded.data();
 			unsigned long long decoded = 0;
-			assert(varint::unserialise_length(&q, q + max_encoded.size(), decoded) && decoded == value);
+			assert(varint::unserialize_length(&q, q + max_encoded.size(), decoded) && decoded == value);
 		}
 	}
 	std::puts("overflowing and too-wide lengths rejected, maximum values kept OK");
@@ -140,13 +140,13 @@ int main() {
 			{"x", "01 78 "},
 		};
 		for (auto& c : cases) {
-			auto encoded = varint::serialise_string(c.input);
+			auto encoded = varint::serialize_string(c.input);
 			assert(hex(encoded) == c.expected_hex);
 
 			const char* p = encoded.data();
 			const char* end = p + encoded.size();
 			std::string_view decoded;
-			assert(varint::unserialise_string(&p, end, decoded));
+			assert(varint::unserialize_string(&p, end, decoded));
 			assert(decoded == c.input);
 			assert(p == end);
 		}
@@ -156,25 +156,25 @@ int main() {
 	// Bool and char round-trip.
 	{
 		for (bool v : {true, false}) {
-			auto encoded = varint::serialise_bool(v);
+			auto encoded = varint::serialize_bool(v);
 			const char* p = encoded.data();
 			const char* end = p + encoded.size();
 			bool decoded = false;
-			assert(varint::unserialise_bool(&p, end, decoded));
+			assert(varint::unserialize_bool(&p, end, decoded));
 			assert(decoded == v);
 		}
 		auto bad = std::string("2"); // not '0' or '1'
 		const char* p = bad.data();
 		const char* end = p + bad.size();
 		bool decoded = false;
-		assert(!varint::unserialise_bool(&p, end, decoded));
+		assert(!varint::unserialize_bool(&p, end, decoded));
 	}
 	{
-		auto encoded = varint::serialise_char('Q');
+		auto encoded = varint::serialize_char('Q');
 		const char* p = encoded.data();
 		const char* end = p + encoded.size();
 		char decoded = 0;
-		assert(varint::unserialise_char(&p, end, decoded));
+		assert(varint::unserialize_char(&p, end, decoded));
 		assert(decoded == 'Q');
 	}
 	std::puts("bool and char round-trip, including rejecting a bad bool byte, OK");
@@ -183,14 +183,14 @@ int main() {
 	for (unsigned long long v = 0, step = 1; v < (~0ULL >> 1); v += step, step = step * 3 / 2 + 1) {
 		char buf[varint::max_length_bytes + 1];
 		buf[varint::max_length_bytes] = 'G';
-		char* end = varint::serialise_length(buf, v);
+		char* end = varint::serialize_length(buf, v);
 		assert(std::size_t(end - buf) <= varint::max_length_bytes);
-		assert(std::string(buf, end) == varint::serialise_length(v));
+		assert(std::string(buf, end) == varint::serialize_length(v));
 		assert(buf[varint::max_length_bytes] == 'G');
 	}
 	{
 		char buf[varint::max_length_bytes];
-		char* end = varint::serialise_length(buf, ~0ULL);
+		char* end = varint::serialize_length(buf, ~0ULL);
 		assert(std::size_t(end - buf) == varint::max_length_bytes);
 	}
 	std::puts("pointer overload matches the string overload OK");
@@ -243,7 +243,7 @@ int main() {
 		std::string length_bytes, leb_bytes;
 		for (auto v : values) {
 			char buf[varint::max_length_bytes];
-			length_bytes.append(buf, varint::serialise_length(buf, v));
+			length_bytes.append(buf, varint::serialize_length(buf, v));
 			leb_bytes.append(buf, varint::leb128::encode(buf, v));
 		}
 		auto check = [](const char* name, const std::string& bytes) {

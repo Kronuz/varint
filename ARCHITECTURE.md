@@ -9,9 +9,9 @@ map and invariants see `AGENTS.md`.
 A single header, nothing else:
 
 ```
-  varint.hh   serialise_length/unserialise_length, serialise_string/
-              unserialise_string, serialise_bool/unserialise_bool,
-              serialise_char/unserialise_char
+  varint.hh   serialize_length/unserialize_length, serialize_string/
+              unserialize_string, serialize_bool/unserialize_bool,
+              serialize_char/unserialize_char
 ```
 
 No compiled translation unit, no external dependency. `varint.hh` includes
@@ -74,7 +74,7 @@ Three checks keep a corrupted or hostile buffer from being misread:
 Each check returns `false` rather than throwing or reading further on untrusted
 input. `fuzz/fuzz_decode.cc` exercises every decoder against arbitrary bytes.
 
-## Why `unserialise_length` is templated on the destination type
+## Why `unserialize_length` is templated on the destination type
 
 `std::uint64_t`, `unsigned long long`, and `std::size_t` are distinct types
 in the C++ type system even when they happen to have the same width on a
@@ -83,18 +83,18 @@ model). A single overload taking a fixed `unsigned long long&` out-parameter
 would reject a `std::uint64_t&` or `std::size_t&` argument without an
 explicit cast at every call site, which is exactly the kind of friction that
 makes a small utility library annoying to actually use. Templating on the
-destination type (`template <typename T> bool unserialise_length(const
+destination type (`template <typename T> bool unserialize_length(const
 char**, const char*, T&)`) accepts any integral destination directly, with a
 single `static_cast<T>(len)` at the end converting from the one actual
 working type (`unsigned long long`) that decoding is performed in.
 
 ## Why bool serializes as ASCII, not a raw byte
 
-`serialise_bool` emits the character `'0'` or `'1'` (0x30/0x31), not the
-byte values `0x00`/`0x01`. This makes a raw hex/text dump of a serialised
+`serialize_bool` emits the character `'0'` or `'1'` (0x30/0x31), not the
+byte values `0x00`/`0x01`. This makes a raw hex/text dump of a serialized
 message distinguishable at a glance (a `0x01` byte could be a bool, a short
 length, or a continuation digit; `'1'` is unambiguously the ASCII bool
-convention this format uses). `unserialise_bool` is correspondingly strict:
+convention this format uses). `unserialize_bool` is correspondingly strict:
 it rejects any byte other than `'0'`/`'1'`, rather than treating "nonzero"
 as true the way a raw-byte encoding typically would -- a byte that isn't
 either exact value is a sign the stream is desynchronized (e.g. a caller

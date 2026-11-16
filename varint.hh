@@ -21,7 +21,7 @@
  */
 
 // A compact length/integer codec plus a length-prefixed string and bool,
-// all exception-free (every unserialise function returns false on
+// all exception-free (every unserialize function returns false on
 // truncated/malformed input instead of throwing) and header-only.
 //
 // The length encoding: a byte below 255 IS the length, verbatim -- the
@@ -42,12 +42,12 @@
 
 namespace varint {
 
-// Most bytes serialise_length writes: the 0xff marker plus ten base-128 bytes.
+// Most bytes serialize_length writes: the 0xff marker plus ten base-128 bytes.
 inline constexpr std::size_t max_length_bytes = 11;
 
 // Writes len at out (room for max_length_bytes) and returns the end. No allocation;
 // the bytes are the same as the std::string overload's.
-inline char* serialise_length(char* out, unsigned long long len) noexcept {
+inline char* serialize_length(char* out, unsigned long long len) noexcept {
 	if (len < 255) {
 		*out++ = static_cast<char>(static_cast<unsigned char>(len));
 		return out;
@@ -65,9 +65,9 @@ inline char* serialise_length(char* out, unsigned long long len) noexcept {
 	}
 }
 
-inline std::string serialise_length(unsigned long long len) {
+inline std::string serialize_length(unsigned long long len) {
 	char buf[max_length_bytes];
-	return std::string(buf, serialise_length(buf, len));
+	return std::string(buf, serialize_length(buf, len));
 }
 
 // Reads a length from [*p, end), advancing *p past it. Returns false (and
@@ -77,7 +77,7 @@ inline std::string serialise_length(unsigned long long len) {
 // std::size_t alike -- distinct types under LP64 even at the same width,
 // so a single fixed-type reference parameter would reject some of them.
 template <typename T>
-inline bool unserialise_length(const char** p, const char* end, T& out) {
+inline bool unserialize_length(const char** p, const char* end, T& out) {
 	if (*p == end) return false;
 	unsigned long long len = static_cast<unsigned char>(*(*p)++);
 	if (len == 0xff) {
@@ -102,17 +102,17 @@ inline bool unserialise_length(const char** p, const char* end, T& out) {
 	return true;
 }
 
-inline std::string serialise_string(std::string_view input) {
-	std::string result = serialise_length(input.size());
+inline std::string serialize_string(std::string_view input) {
+	std::string result = serialize_length(input.size());
 	result.append(input.data(), input.size());
 	return result;
 }
 
 // Reads a length-prefixed string; `out` views into the same buffer as *p
 // (no copy). False on truncation (including a length that overruns end).
-inline bool unserialise_string(const char** p, const char* end, std::string_view& out) {
+inline bool unserialize_string(const char** p, const char* end, std::string_view& out) {
 	unsigned long long len = 0;
-	if (!unserialise_length(p, end, len)) return false;
+	if (!unserialize_length(p, end, len)) return false;
 	if (static_cast<unsigned long long>(end - *p) < len) return false;
 	out = std::string_view(*p, static_cast<std::size_t>(len));
 	*p += len;
@@ -120,12 +120,12 @@ inline bool unserialise_string(const char** p, const char* end, std::string_view
 }
 
 // A bool is one byte, '0' or '1' -- deliberately ASCII, not 0x00/0x01, so a
-// raw dump of a serialised message stays human-readable at a glance.
-inline std::string serialise_bool(bool value) {
+// raw dump of a serialized message stays human-readable at a glance.
+inline std::string serialize_bool(bool value) {
 	return value ? "1" : "0";
 }
 
-inline bool unserialise_bool(const char** p, const char* end, bool& out) {
+inline bool unserialize_bool(const char** p, const char* end, bool& out) {
 	if (*p == end) return false;
 	char c = *(*p)++;
 	if (c != '0' && c != '1') return false;
@@ -133,11 +133,11 @@ inline bool unserialise_bool(const char** p, const char* end, bool& out) {
 	return true;
 }
 
-inline std::string serialise_char(char value) {
+inline std::string serialize_char(char value) {
 	return std::string(1, value);
 }
 
-inline bool unserialise_char(const char** p, const char* end, char& out) {
+inline bool unserialize_char(const char** p, const char* end, char& out) {
 	if (*p == end) return false;
 	out = *(*p)++;
 	return true;

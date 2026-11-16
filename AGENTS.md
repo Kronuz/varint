@@ -58,24 +58,24 @@ the library target never depends on either.
 - Tabs for indentation, double quotes in code, no em dashes in prose.
 - MIT-licensed; keep the copyright header (Copyright (c) 2026 Germán Méndez
   Bravo) on source files.
-- Every `unserialise_*` function returns `bool`, never throws. Don't add a
+- Every `unserialize_*` function returns `bool`, never throws. Don't add a
   throwing variant to this header; a caller that wants exceptions can wrap
   the bool-returning call itself.
 
 ## Load-bearing invariants
 
-- **The wire format is frozen.** `serialise_length`'s output for any given
+- **The wire format is frozen.** `serialize_length`'s output for any given
   input must match the byte vectors in `test/test.cc` exactly, forever --
   this is what lets `cluster` (and any other consumer migrated onto this
   library) stay wire-compatible with data/peers that predate the migration.
   If you ever need a genuinely different encoding, it is a new function, not
   a change to this one.
-- **The overlong-input guards must stay in `unserialise_length`**: the shift
+- **The overlong-input guards must stay in `unserialize_length`**: the shift
   stops at 64, a chunk that would lose bits is rejected, and the `+ 255` bias
   cannot wrap. Removing one turns a corrupted or hostile buffer into a read past
   any valid encoding, undefined behavior (a shift by 64 or more), or a silently
   wrong length. See ARCHITECTURE.md's section on this.
-- **`unserialise_string`'s output is a view into the input buffer, not a
+- **`unserialize_string`'s output is a view into the input buffer, not a
   copy.** Don't change this to return an owning `std::string` without
   updating every call site that currently relies on zero-copy decode (this
   is the whole reason a view is used here instead of a copy).
@@ -88,12 +88,12 @@ the library target never depends on either.
   deliberate, wire-format-compatibility, not an oversight -- see
   ARCHITECTURE.md. Flipping it breaks every existing consumer.
 - **`std::uint64_t`, `unsigned long long`, and `std::size_t` are distinct
-  types**, even at the same width under LP64. `unserialise_length`'s
+  types**, even at the same width under LP64. `unserialize_length`'s
   template parameter exists specifically so callers don't need a cast at
   the call site for whichever of these they're using -- don't replace it
   with a fixed-type overload.
 - **A bool byte that isn't `'0'` or `'1'` is a decode failure, not a
-  truthy/falsy coercion.** Don't change `unserialise_bool` to accept "any
+  truthy/falsy coercion.** Don't change `unserialize_bool` to accept "any
   nonzero byte is true" -- that would silently paper over a desynchronized
   stream instead of surfacing it.
 
@@ -122,7 +122,7 @@ different constraints, not a copy of that GPL code. This library is that
 same independent implementation, pulled out so `cluster` can depend on it
 instead of carrying a private copy, and so any other wire-compatible
 consumer can too. If you are ever tempted to "restore" a feature from
-Xapiand's original (the fd-streaming variants, `serialise_strings`,
-`unserialise_string_at`), reimplement it from this library's own encoding
+Xapiand's original (the fd-streaming variants, `serialize_strings`,
+`unserialize_string_at`), reimplement it from this library's own encoding
 description (README/ARCHITECTURE), not by porting Xapiand's code -- keep
 this repository's provenance clean.

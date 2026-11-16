@@ -6,9 +6,9 @@
 
 int main() {
 	std::string wire;
-	wire += varint::serialise_string("hello");
-	wire += varint::serialise_length(1'000'000);
-	wire += varint::serialise_bool(true);
+	wire += varint::serialize_string("hello");
+	wire += varint::serialize_length(1'000'000);
+	wire += varint::serialize_bool(true);
 
 	std::printf("encoded %zu bytes\n", wire.size());
 
@@ -16,21 +16,21 @@ int main() {
 	const char* end = p + wire.size();
 
 	std::string_view name;
-	if (!varint::unserialise_string(&p, end, name)) {
+	if (!varint::unserialize_string(&p, end, name)) {
 		std::puts("decode failed: string");
 		return 1;
 	}
 	std::printf("name = %.*s\n", static_cast<int>(name.size()), name.data());
 
 	unsigned long long count = 0;
-	if (!varint::unserialise_length(&p, end, count)) {
+	if (!varint::unserialize_length(&p, end, count)) {
 		std::puts("decode failed: length");
 		return 1;
 	}
 	std::printf("count = %llu\n", count);
 
 	bool flag = false;
-	if (!varint::unserialise_bool(&p, end, flag)) {
+	if (!varint::unserialize_bool(&p, end, flag)) {
 		std::puts("decode failed: bool");
 		return 1;
 	}
